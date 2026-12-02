@@ -2042,6 +2042,15 @@ export function AboutSettingsPanel() {
         <MobileAppSettingsRow />
       </SettingsSection>
 
+      <SettingsSection id="you-memory" title="You">
+        <p className="text-muted-foreground text-sm">
+          Review notes this chat can carry into the next task. Nothing is kept until you accept it.
+        </p>
+        <Link to="/you" className="text-sm text-primary underline-offset-4 hover:underline">
+          Open your memory
+        </Link>
+      </SettingsSection>
+
       <SettingsSection id="legal" title="Legal">
         <SettingsRow
           {...searchableSetting("privacy-policy")}

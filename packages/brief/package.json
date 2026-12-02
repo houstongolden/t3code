@@ -1,0 +1,31 @@
+{
+  "name": "@you/brief",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    },
+    "./prompt": {
+      "types": "./src/prompt.ts",
+      "import": "./src/prompt.ts"
+    },
+    "./review": {
+      "types": "./src/reviewLedger.ts",
+      "import": "./src/reviewLedger.ts"
+    },
+    "./private": {
+      "types": "./src/privateBrief.ts",
+      "import": "./src/privateBrief.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit",
+    "test": "vp test run --config ../../vite.config.ts --dir .",
+    "brief": "node src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:"
+  }
+}

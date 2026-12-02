@@ -897,6 +897,12 @@ importers:
       '@t3tools/source-control-gitlab':
         specifier: workspace:*
         version: link:../../packages/source-control-gitlab
+      '@you/brief':
+        specifier: workspace:*
+        version: link:../../packages/brief
+      '@you/memory':
+        specifier: workspace:*
+        version: link:../../packages/memory
       character-entities:
         specifier: 2.0.2
         version: 2.0.2
@@ -1046,6 +1052,12 @@ importers:
         specifier: 4.1.2
         version: 4.1.2(effect@4.1.2)(react@19.3.0)(scheduler@0.28.0)
       '@fontsource-variable/inter':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@fontsource-variable/jetbrains-mono':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@fontsource-variable/manrope':
         specifier: ^5.3.0
         version: 5.3.0
       '@legendapp/list':
@@ -1471,6 +1483,12 @@ importers:
         specifier: 1.4.0
         version: 1.4.0(@astrojs/compiler-rs@0.5.1)(@types/node@24.12.4)(@vitest/browser-playwright@5.0.5)(@vitest/ui@5.0.5)(@volar/typescript@2.4.28(typescript@6.0.3))(bufferutil@4.1.0)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.60.0)(terser@5.48.0)(typescript@6.0.3)(unrun@0.2.39)(utf-8-validate@6.0.6)(yaml@2.9.0)
 
+  packages/brief:
+    devDependencies:
+      '@types/node':
+        specifier: 24.12.4
+        version: 24.12.4
+
   packages/client-runtime:
     dependencies:
       '@pierre/diffs':
@@ -1592,6 +1610,16 @@ importers:
         specifier: 1.4.0
         version: 1.4.0(@astrojs/compiler-rs@0.5.1)(@types/node@24.12.4)(@vitest/browser-playwright@5.0.5)(@vitest/ui@5.0.5)(@volar/typescript@2.4.28(typescript@6.0.3))(bufferutil@4.1.0)(esbuild@0.28.2)(jiti@2.7.0)(jsdom@30.1.0(@noble/hashes@1.8.0))(playwright@1.60.0)(terser@5.48.0)(typescript@6.0.3)(unrun@0.2.39)(utf-8-validate@6.0.6)(yaml@2.9.0)
 
+  packages/memory:
+    dependencies:
+      '@you/brief':
+        specifier: workspace:*
+        version: link:../brief
+    devDependencies:
+      '@types/node':
+        specifier: 24.12.4
+        version: 24.12.4
+
   packages/provider-acp:
     dependencies:
       '@t3tools/contracts':
@@ -1603,6 +1631,9 @@ importers:
       '@t3tools/shared':
         specifier: workspace:*
         version: link:../shared
+      '@you/brief':
+        specifier: workspace:*
+        version: link:../brief
       diff:
         specifier: 8.0.3
         version: 8.0.3
@@ -1708,6 +1739,9 @@ importers:
       '@t3tools/shared':
         specifier: workspace:*
         version: link:../shared
+      '@you/brief':
+        specifier: workspace:*
+        version: link:../brief
       effect:
         specifier: 4.1.2
         version: 4.1.2
@@ -1890,6 +1924,9 @@ importers:
       '@t3tools/shared':
         specifier: workspace:*
         version: link:../shared
+      '@you/brief':
+        specifier: workspace:*
+        version: link:../brief
       effect:
         specifier: 4.1.2
         version: 4.1.2
@@ -1921,6 +1958,9 @@ importers:
       '@t3tools/shared':
         specifier: workspace:*
         version: link:../shared
+      '@you/brief':
+        specifier: workspace:*
+        version: link:../brief
       effect:
         specifier: 4.1.2
         version: 4.1.2
@@ -4365,6 +4405,12 @@ packages:
 
   '@fontsource-variable/inter@5.3.0':
     resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
+
+  '@fontsource-variable/jetbrains-mono@5.3.0':
+    resolution: {integrity: sha512-F32xpS2NsGYoQi2ADSkKTgpJj7ozajsGgDJ8woTnqjmIB+dxDIqImjl4pXZVEExu8UFZ2ndhmX18EBS/hdz3Lw==}
+
+  '@fontsource-variable/manrope@5.3.0':
+    resolution: {integrity: sha512-6D5dgokHsWDDMtmXHznKa0hK229NN+1a4BLPmUCLqcO1Pw5EEhWY5RFt0AcXnVRAljFFPfRtLkJePQj6LSsV6g==}
 
   '@hono/node-server@1.19.17':
     resolution: {integrity: sha512-dSneS5qhiauZWGDCeK4o695Xd9nUNjviSZCMQrj10eetr8Uln1ucn6bbphOM6UynAMMtNIzZNSpL9vnASJwrPQ==}
@@ -14411,6 +14457,10 @@ snapshots:
   '@floating-ui/utils@0.2.12': {}
 
   '@fontsource-variable/inter@5.3.0': {}
+
+  '@fontsource-variable/jetbrains-mono@5.3.0': {}
+
+  '@fontsource-variable/manrope@5.3.0': {}
 
   '@hono/node-server@1.19.17(hono@4.13.7)':
     dependencies:
