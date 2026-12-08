@@ -23,6 +23,13 @@ export type AgentSessionImportSource = typeof AgentSessionImportSource.Type;
 export const AgentSessionScanInput = Schema.Struct({});
 export type AgentSessionScanInput = typeof AgentSessionScanInput.Type;
 
+export const AgentSessionTarget = Schema.Struct({
+  provider: Schema.Literals(["claudeAgent", "codex"]),
+  providerInstanceId: ProviderInstanceId,
+  filePath: TrimmedNonEmptyString,
+});
+export type AgentSessionTarget = typeof AgentSessionTarget.Type;
+
 export const AgentSessionProjectGit = Schema.Struct({
   remoteKey: Schema.NullOr(Schema.String),
   repository: Schema.NullOr(Schema.String),
@@ -51,6 +58,7 @@ export type AgentSessionScanResult = typeof AgentSessionScanResult.Type;
 export const AgentSessionImportInput = Schema.Struct({
   projectId: ProjectId,
   expectedWorkspaceRoot: Schema.optional(TrimmedNonEmptyString),
+  target: Schema.optional(AgentSessionTarget),
 });
 export type AgentSessionImportInput = typeof AgentSessionImportInput.Type;
 

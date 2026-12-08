@@ -148,6 +148,20 @@ const runRecentThreadOutcomes = (input: ScannerTestInput & { readonly workspaceR
     );
   }).pipe(Effect.provide(layerScannerTest(input)));
 
+const runTargetedOutcomes = (
+  input: ScannerTestInput & { readonly workspaceRoot: string; readonly filePath: string },
+) =>
+  Effect.gen(function* () {
+    const scanner = yield* AgentSessionScanner.AgentSessionScanner;
+    return yield* scanner
+      .recentThreads(input.workspaceRoot, [], {
+        provider: "claudeAgent",
+        providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+        filePath: input.filePath,
+      })
+      .pipe(Stream.runCollect, Effect.map(Array.from));
+  }).pipe(Effect.provide(layerScannerTest(input)));
+
 const runRecentThreads = (input: ScannerTestInput & { readonly workspaceRoot: string }) =>
   runRecentThreadOutcomes(input).pipe(
     Effect.map((outcomes) =>
@@ -317,6 +331,69 @@ const awaitGateReader = (gatePath: string) =>
 
 it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
   describe("scan", () => {
+    it.effect(
+      "imports one explicitly targeted native transcript without scanning unrelated homes",
+      () =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const claudeHomePath = yield* makeTempDir("t3code-target-claude-home-");
+          const codexHomePath = yield* makeTempDir("t3code-target-codex-home-");
+          const workspace = yield* makeTempDir("t3code-target-workspace-");
+          const filePath = path.join(claudeHomePath, "projects", "-slug", "target.jsonl");
+          yield* writeTranscript({
+            filePath,
+            contents: `${JSON.stringify({ type: "user", cwd: workspace, sessionId: "s1", message: { role: "user", content: "hello" } })}\n${JSON.stringify({ type: "assistant", message: { role: "assistant", content: "world" } })}\n`,
+            mtimeMs: Date.parse("2026-08-24T12:00:00.000Z"),
+          });
+          const outcomes = yield* runTargetedOutcomes({
+            claudeHomePath,
+            codexHomePath,
+            workspaceRoot: workspace,
+            filePath,
+          });
+          expect(outcomes).toHaveLength(1);
+          expect(outcomes[0]?._tag).toBe("Importable");
+          expect(
+            outcomes[0]?._tag === "Importable" ? outcomes[0].thread.providerSessionId : null,
+          ).toBe("s1");
+        }),
+    );
+
+    it.effect("rejects targeted files outside native stores and mismatched transcript cwds", () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const claudeHomePath = yield* makeTempDir("t3code-target-negative-claude-");
+        const codexHomePath = yield* makeTempDir("t3code-target-negative-codex-");
+        const workspace = yield* makeTempDir("t3code-target-negative-workspace-");
+        const outsideStore = path.join(claudeHomePath, "settings.json");
+        yield* writeTranscript({
+          filePath: outsideStore,
+          contents: `${JSON.stringify({ type: "user", cwd: workspace, sessionId: "outside", message: { role: "user", content: "hello" } })}\n`,
+          mtimeMs: Date.parse("2026-08-24T12:00:00.000Z"),
+        });
+        const mismatched = path.join(claudeHomePath, "projects", "-slug", "mismatch.jsonl");
+        yield* writeTranscript({
+          filePath: mismatched,
+          contents: `${JSON.stringify({ type: "user", cwd: "/private/icloud/legacy", sessionId: "mismatch", message: { role: "user", content: "hello" } })}\n`,
+          mtimeMs: Date.parse("2026-08-24T12:00:00.000Z"),
+        });
+        const outsideResult = yield* runTargetedOutcomes({
+          claudeHomePath,
+          codexHomePath,
+          workspaceRoot: workspace,
+          filePath: outsideStore,
+        });
+        const mismatchResult = yield* runTargetedOutcomes({
+          claudeHomePath,
+          codexHomePath,
+          workspaceRoot: workspace,
+          filePath: mismatched,
+        });
+        expect(outsideResult[0]?._tag).toBe("Skipped");
+        expect(mismatchResult[0]?._tag).toBe("Skipped");
+      }),
+    );
+
     it.effect("reads Claude project cwds from transcripts, newest first", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;

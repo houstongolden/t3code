@@ -14,6 +14,7 @@ import {
   type AgentSessionProjectCandidate,
   type AgentSessionProjectGit,
   type AgentSessionScanResult,
+  type AgentSessionTarget,
   type ProviderInstanceConfig,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
@@ -250,6 +251,7 @@ export class AgentSessionScanner extends Context.Service<
     readonly recentThreads: (
       workspaceRoot: string,
       completedSources?: ReadonlyArray<AgentSessionImportSource>,
+      target?: AgentSessionTarget,
     ) => Stream.Stream<AgentSessionRecentThread, AgentSessionScanError>;
   }
 >()("t3/project/AgentSessionScanner") {}
@@ -2531,7 +2533,133 @@ export const make = Effect.gen(function* () {
   const recentThreads: AgentSessionScanner["Service"]["recentThreads"] = (
     workspaceRoot,
     completedSources = [],
-  ) => Stream.unwrap(prepareRecentThreads(workspaceRoot, completedSources));
+    target,
+  ) =>
+    target === undefined
+      ? Stream.unwrap(prepareRecentThreads(workspaceRoot, completedSources))
+      : Stream.unwrap(
+          Effect.gen(function* () {
+            const resolved = path.resolve(expandHomePath(target.filePath, homeDir));
+            if (!path.isAbsolute(target.filePath) || resolved !== target.filePath) {
+              return Stream.make({ _tag: "Skipped" as const });
+            }
+            const settings = yield* serverSettings.getSettings.pipe(
+              Effect.mapError(
+                (cause) => new AgentSessionScanError({ operation: "read-settings", cause }),
+              ),
+            );
+            const instance =
+              settings.providerInstances[target.providerInstanceId] ??
+              (target.providerInstanceId === target.provider
+                ? { driver: ProviderDriverKind.make(target.provider), config: {} }
+                : undefined);
+            if (
+              instance === undefined ||
+              instance.driver !== target.provider ||
+              !resolveProviderInstanceEnabled(instance)
+            ) {
+              return Stream.make({ _tag: "Skipped" as const });
+            }
+            const environment = yield* mergeProviderInstanceEnvironment(
+              instance.environment,
+              hostEnvironment,
+            );
+            let providerHome: string;
+            if (target.provider === "claudeAgent") {
+              const config = decodeClaudeSettings(instance.config ?? {});
+              if (Option.isNone(config)) return Stream.make({ _tag: "Skipped" as const });
+              providerHome = resolveClaudeConfigDir(
+                config.value.homePath,
+                environment.CLAUDE_CONFIG_DIR,
+              );
+            } else {
+              const config = decodeCodexSettings(instance.config ?? {});
+              if (Option.isNone(config)) return Stream.make({ _tag: "Skipped" as const });
+              const codex =
+                config.value.homePath.trim() === "" && environment.CODEX_HOME?.trim()
+                  ? { ...config.value, homePath: environment.CODEX_HOME }
+                  : config.value;
+              const layout = yield* resolveCodexHomeLayout(codex).pipe(
+                Effect.provideService(Path.Path, path),
+              );
+              providerHome = layout.sharedHomePath;
+            }
+            const realFile = yield* fileSystem.realPath(resolved).pipe(Effect.option);
+            const realHome = yield* fileSystem.realPath(providerHome).pipe(Effect.option);
+            if (Option.isNone(realFile) || Option.isNone(realHome)) {
+              return Stream.make({ _tag: "Skipped" as const });
+            }
+            const relative = path.relative(realHome.value, realFile.value);
+            const nativeStore =
+              target.provider === "claudeAgent"
+                ? relative.startsWith(`projects${path.sep}`) && /\.jsonl$/.test(relative)
+                : target.provider === "codex"
+                  ? (relative.startsWith(`sessions${path.sep}`) ||
+                      relative.startsWith(`archived_sessions${path.sep}`)) &&
+                    /\.jsonl(?:\.zst)?$/.test(relative)
+                  : false;
+            if (relative.startsWith("..") || path.isAbsolute(relative) || !nativeStore) {
+              return Stream.make({ _tag: "Skipped" as const });
+            }
+            const stats = yield* statOption(resolved);
+            if (Option.isNone(stats) || stats.value.type !== "File") {
+              return Stream.make({ _tag: "Skipped" as const });
+            }
+            const identity = transcriptIdentity(resolved, stats.value);
+            const snapshot = yield* readTranscript(resolved, identity, target.provider, {
+              bytesRemaining: MAX_IMPORT_BYTES,
+            });
+            if (snapshot === null || Option.isNone(snapshot.cwd)) {
+              return Stream.make({ _tag: "Skipped" as const });
+            }
+            const cwd = expandHomePath(snapshot.cwd.value.trim(), homeDir);
+            if (!path.isAbsolute(cwd)) {
+              return Stream.make({ _tag: "Skipped" as const });
+            }
+            const resolvedWorkspaceRoot = path.resolve(expandHomePath(workspaceRoot, homeDir));
+            if (
+              normalizeProjectPathForComparison(path.resolve(cwd)) !==
+              normalizeProjectPathForComparison(resolvedWorkspaceRoot)
+            ) {
+              return Stream.make({ _tag: "Skipped" as const });
+            }
+            const rootIdentity = yield* directoryIdentity(resolvedWorkspaceRoot);
+            if ((yield* directoryIdentity(path.resolve(cwd))) !== rootIdentity) {
+              return Stream.make({ _tag: "Skipped" as const });
+            }
+            const parsed = parseAgentSessionRecords(
+              {
+                source: target.provider,
+                providerInstanceId: target.providerInstanceId,
+                fallbackSessionId: path.basename(resolved).replace(/\.jsonl(?:\.zst)?$/, ""),
+                lastActiveAtMs: identity.mtimeMs ?? (yield* Clock.currentTimeMillis),
+              },
+              snapshot.records,
+              snapshot.claudeFields,
+              snapshot.droppedMessageCount,
+            );
+            if (parsed === null || parsed === "empty") {
+              return Stream.make<AgentSessionRecentThread>({ _tag: "Skipped" });
+            }
+            const source: AgentSessionImportSource = {
+              ...identity,
+              provider: parsed.source,
+              providerInstanceId: target.providerInstanceId,
+              providerSessionId: parsed.providerSessionId,
+            };
+            const completed = completedSources.some(
+              (candidate) =>
+                candidate.provider === source.provider &&
+                candidate.providerInstanceId === source.providerInstanceId &&
+                sameTranscriptIdentity(candidate, source),
+            );
+            return Stream.make(
+              completed
+                ? { _tag: "AlreadyImported", source }
+                : { _tag: "Importable", thread: parsed, source, worktree: null },
+            );
+          }),
+        );
 
   return AgentSessionScanner.of({ scan, recentThreads });
 });
